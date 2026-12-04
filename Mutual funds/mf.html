@@ -1314,6 +1314,7 @@
             let annualWithdrawal = corpusAtRetirement * initRate;
             let runningCorpus = corpusAtRetirement;
             let totalPaidOut = 0;
+            let startingAnnualIncome = 0;
             const additions = transactions.filter(t => t.type === 'injection' && t.age >= retireAge && t.age < finalAge && Number.isFinite(t.amount) && t.amount > 0);
             const totalAdded = additions.reduce((total, t) => total + t.amount, 0);
             const hasAdditions = totalAdded > 0;
@@ -1322,7 +1323,7 @@
             const additionNote = document.getElementById('swpLumpsumNote');
             additionNote.classList.toggle('hidden', !hasAdditions);
             additionNote.textContent = hasAdditions
-                ? `Additional investment during SWP: \u20b9${formatIndianCurrency(totalAdded)}. Each lumpsum is added at the start of its selected year, before withdrawals and growth. Scheduled income remains based on the retirement corpus and selected step-up.`
+                ? `Additional investment during SWP: \u20b9${formatIndianCurrency(totalAdded)}. Each lumpsum is added at the start of its selected year and increases annual income by ${(initRate * 100).toLocaleString('en-IN', { maximumFractionDigits: 6 })}% of the amount added, with one-twelfth paid monthly. The increased income continues in subsequent years and follows the selected step-up schedule.`
                 : '';
 
             let swpTableHtml = '';
@@ -1343,8 +1344,12 @@
                     }
                 }
 
+                // New capital starts earning income now, without retroactive step-ups.
+                annualWithdrawal += yearAdded * initRate;
+
                 // Only money available in the portfolio can be paid out, including new additions.
                 const actualWithdrawal = Math.min(Math.max(0, runningCorpus), annualWithdrawal);
+                if (y === 1) startingAnnualIncome = actualWithdrawal;
                 totalPaidOut += actualWithdrawal;
                 runningCorpus = (runningCorpus - actualWithdrawal) * (1 + returnRate);
 
@@ -1375,7 +1380,7 @@
             }
 
             if(document.getElementById('dyn_start_swp')) {
-                document.getElementById('dyn_start_swp').innerText = "₹ " + formatIndianCurrency((corpusAtRetirement * initRate));
+                document.getElementById('dyn_start_swp').innerText = "₹ " + formatIndianCurrency(startingAnnualIncome);
             }
 
             if(document.getElementById('dyn_total_withdrawal')) {
