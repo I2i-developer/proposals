@@ -167,13 +167,16 @@
             });
         } else {
             const start = Number(document.getElementById('cAge').value) || 1;
-            const years = document.getElementById('swpEnabled').checked
+            const swpEnabled = document.getElementById('swpEnabled').checked;
+            const years = swpEnabled
                 ? Math.max(1, Number(document.getElementById('cRetireAge').value) - start)
                 : Number(document.getElementById('cDur').value) || 1;
+            const finalAge = start + years + (swpEnabled ? Math.max(1, parseInt(document.getElementById('cSwpDur').value) || 25) : 0);
             document.querySelectorAll('.transaction-type').forEach(input => {
-                const row = input.parentElement;
+                const row = input.closest('.transaction-row');
                 const age = Number(row.querySelector('.transaction-age').value);
-                if (input.value === 'injection' && positive(row.querySelector('.transaction-amount')) && positive(row.querySelector('.transaction-allocation')) && age >= start && age < start + years) {
+                if (row.classList.contains('swp-lumpsum-row') && (!swpEnabled || age < start + years)) return;
+                if (input.value === 'injection' && Number.isInteger(age) && positive(row.querySelector('.transaction-amount')) && positive(row.querySelector('.transaction-allocation')) && age >= start && age < finalAge) {
                     add(row.querySelector('.transaction-fund-name').value);
                 }
             });

@@ -52,11 +52,17 @@
             border: 1px solid #e2e8f0;
         }
 
+        #swpWithdrawalTable.with-lumpsums th,
+        #swpWithdrawalTable.with-lumpsums td { padding-left: 12px; padding-right: 12px; }
+        #swpWithdrawalTable.with-lumpsums td { font-size: 12px; }
+        #swpWithdrawalTable.with-lumpsums td:first-child { white-space: nowrap; }
+
         @media print {
             .no-print { display: none !important; }
             body { background: white; }
-            .preview-area { background: white; overflow: visible; height: auto; }
-            .a4-container { margin: 0; box-shadow: none; width: 100%; padding: 15mm; }
+            .preview-area { background: white; overflow: visible; height: auto; min-width: 0; width: 100%; }
+            .a4-container { margin: 0; box-shadow: none; width: 100%; max-width: 100%; padding: 15mm; }
+            #swpCashflowChart { width: 100% !important; max-width: 100% !important; }
         }
     </style>
 </head>
@@ -162,6 +168,7 @@
                         <button onclick="this.parentElement.remove(); runLogic()" class="transaction-delete-lumpsum col-span-1 rounded-xl text-red-400 hover:text-red-600 hover:bg-red-50 transition-colors">
                             <i class="fa fa-trash text-lg"></i>
                         </button>
+                        <p class="transaction-warning hidden col-span-12 text-[11px] text-red-600" aria-live="polite"></p>
                     </div>
                 </div>
                 <button onclick="addTransactionRow()" class="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2">
@@ -251,6 +258,13 @@
                             <label class="text-[11px] font-bold text-slate-400 uppercase">Step-up Interval</label>
                             <input type="number" id="cSwpInterval" value="5" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm mt-1" oninput="runLogic()">
                         </div>
+                    </div>
+                    <div class="mt-6 border-t border-slate-200 pt-5">
+                        <h4 class="text-sm font-bold text-slate-700 mb-3">Lumpsum Additions During SWP</h4>
+                        <div id="swpLumpsumInputs" class="space-y-4"></div>
+                        <button type="button" onclick="addSwpLumpsumRow()" class="w-full mt-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 py-3 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2">
+                            <i class="fa fa-plus-circle text-xs" aria-hidden="true"></i> Add SWP Lumpsum
+                        </button>
                     </div>
                 </div>
             </section>
@@ -453,6 +467,7 @@
                         <p class="text-[11px] text-slate-500 italic mb-8">
                             *The SWP plan starts at age <span id="dyn_swp_start_age" class="font-bold text-slate-700">60</span>, providing inflation-adjusted monthly credits while keeping your principal capital invested.
                         </p>
+                        <p id="swpLumpsumNote" class="hidden text-xs text-slate-600 mb-6"></p>
 
                         <div class="bg-white p-4 rounded-2xl border border-emerald-100" style="height: 300px;">
                             <canvas id="swpCashflowChart" style="height: 300px;"></canvas>
@@ -465,10 +480,11 @@
                             <span class="text-[10px] text-slate-400 font-bold italic">*Values adjusted for Step-up intervals</span>
                         </div>
                         <div class="overflow-hidden rounded-2xl border border-emerald-100 shadow-sm">
-                            <table class="w-full text-left border-collapse bg-white">
+                            <table id="swpWithdrawalTable" class="w-full text-left border-collapse bg-white">
                                 <thead class="bg-emerald-50/50">
                                     <tr>
                                         <th class="px-6 py-4 text-[10px] font-black text-emerald-700 uppercase">Age</th>
+                                        <th id="swp_lumpsum_header" class="hidden px-3 py-4 text-[10px] font-black text-amber-700 uppercase">Lumpsum Added</th>
                                         <th class="px-6 py-4 text-[10px] font-black text-emerald-700 uppercase">Monthly Income</th>
                                         <th class="px-6 py-4 text-[10px] font-black text-emerald-700 uppercase">Annual Withdrawal</th>
                                         <th class="px-6 py-4 text-right text-[10px] font-black text-emerald-700 uppercase">Remaining Corpus (₹)</th>
@@ -522,6 +538,10 @@
                                     <div>
                                         <p class="text-[11px] uppercase text-slate-500 font-bold tracking-wider">Final Corpus Value (At Age <span id="sum_age_final_2">85</span>)</p>
                                         <p class="text-2xl font-black text-emerald-600" id="sum_final_legacy">₹ 0</p>
+                                    </div>
+                                    <div id="sum_swp_investment_block" class="hidden">
+                                        <p class="text-[11px] uppercase text-slate-500 font-bold tracking-wider">Additional Investment During SWP</p>
+                                        <p class="text-xl font-black text-amber-700" id="sum_swp_investment">₹ 0</p>
                                     </div>
                                 </div>
                             </div>
@@ -697,10 +717,35 @@
                 <button onclick="this.parentElement.remove(); runLogic()" class="transaction-delete-lumpsum col-span-1 rounded-xl text-red-400 hover:text-red-600 hover:bg-red-50 transition-colors">
                     <i class="fa fa-trash text-lg"></i>
                 </button>
+                <p class="transaction-warning hidden col-span-12 text-[11px] text-red-600" aria-live="polite"></p>
             </div>`;
 
         container.insertAdjacentHTML('beforeend', rowHtml);
         runLogic();
+    }
+
+    function addSwpLumpsumRow() {
+        const container = document.getElementById('swpLumpsumInputs');
+        const age = parseInt(document.getElementById('cRetireAge').value) || 60;
+        container.insertAdjacentHTML('beforeend', `
+            <div class="transaction-row swp-lumpsum-row grid grid-cols-12 gap-2 border-b border-slate-200 pb-4">
+                <select class="transaction-type hidden" aria-label="Transaction type"><option value="injection">Lumpsum</option></select>
+                <input type="hidden" class="transaction-allocation" value="100">
+                <label class="col-span-4 text-[11px] font-bold text-slate-500">Age
+                    <input type="number" value="${age}" aria-label="SWP lumpsum age" class="transaction-age floating-input w-full rounded-lg px-3 py-2 text-sm mt-1" oninput="runLogic()">
+                </label>
+                <label class="col-span-7 text-[11px] font-bold text-slate-500">Amount (&#8377;)
+                    <input type="number" min="0" step="1000" placeholder="Amount" aria-label="SWP lumpsum amount" class="transaction-amount floating-input w-full rounded-lg px-3 py-2 text-sm mt-1" oninput="runLogic()">
+                    <span class="transaction-amount-words amount-words block mt-1 text-[10px] text-emerald-600 leading-snug"></span>
+                </label>
+                <button type="button" onclick="this.parentElement.remove(); runLogic()" title="Remove SWP lumpsum" aria-label="Remove SWP lumpsum" class="col-span-1 text-red-400 hover:text-red-600 self-start mt-6"><i class="fa fa-trash" aria-hidden="true"></i></button>
+                <label class="col-span-12 text-[11px] font-bold text-slate-500">Fund Name
+                    <input type="text" placeholder="Fund Name" aria-label="SWP lumpsum fund name" class="transaction-fund-name floating-input w-full rounded-lg px-3 py-2 text-sm mt-1" oninput="runLogic()">
+                </label>
+                <p class="transaction-warning hidden col-span-12 text-[11px] text-red-600" aria-live="polite"></p>
+            </div>`);
+        runLogic();
+        container.lastElementChild.querySelector('.transaction-amount').focus();
     }
 
     function toggleTransactionFields(selectEl) {
@@ -851,6 +896,7 @@
                 document.getElementById('cRetireAge').value = retireAge;
             }
             const duration = swpEnabled ? Math.max(1, retireAge - age) : goalDuration;
+            const swpDurationYears = Math.max(1, parseInt(document.getElementById('cSwpDur').value) || 25);
             const sipDurationInput = document.getElementById('cSipDur');
             if (sipDurationInput) {
                 sipDurationInput.max = duration;
@@ -925,27 +971,42 @@
 
             // Get all transactions and organize by age
             const transactions = [];
-            const ageInputs = document.querySelectorAll('.transaction-age');
-            const typeInputs = document.querySelectorAll('.transaction-type');
-            const amountInputs = document.querySelectorAll('.transaction-amount');
-            const transactionFundInputs = document.querySelectorAll('.transaction-fund-name');
-            const transactionAllocationInputs = document.querySelectorAll('.transaction-allocation');
+            document.querySelectorAll('.transaction-row').forEach(row => {
+                const ageInput = row.querySelector('.transaction-age');
+                const ageVal = Number(ageInput.value);
+                const typeInput = row.querySelector('.transaction-type');
+                const typeVal = typeInput.value;
+                const amountVal = parseFloat(row.querySelector('.transaction-amount').value) || 0;
+                const fundName = row.querySelector('.transaction-fund-name')?.value.trim() || '';
+                const allocation = parseFloat(row.querySelector('.transaction-allocation')?.value) || 0;
+                const swpOnly = row.classList.contains('swp-lumpsum-row');
+                const inAccumulation = !swpOnly && ageVal >= age && ageVal < age + duration;
+                const inSwp = swpEnabled && typeVal === 'injection' && ageVal >= retireAge && ageVal < retireAge + swpDurationYears;
+                const validAge = ageInput.value !== '' && Number.isInteger(ageVal);
+                const active = !swpOnly || swpEnabled;
+                const warning = row.querySelector('.transaction-warning');
 
-            for (let i = 0; i < ageInputs.length; i++) {
-                const ageVal = parseInt(ageInputs[i].value);
-                const typeVal = typeInputs[i].value;
-                const amountVal = parseFloat(amountInputs[i].value) || 0;
-                const fundName = transactionFundInputs[i] ? transactionFundInputs[i].value.trim() : '';
-                const allocation = transactionAllocationInputs[i] ? (parseFloat(transactionAllocationInputs[i].value) || 0) : 0;
-
-                toggleTransactionFields(typeInputs[i]);
-
-                if (!isNaN(ageVal) && amountVal > 0) {
+                toggleTransactionFields(typeInput);
+                if (swpOnly) {
+                    ageInput.min = retireAge;
+                    ageInput.max = retireAge + swpDurationYears - 1;
+                }
+                const invalid = active && amountVal > 0 && (!validAge || (!inAccumulation && !inSwp));
+                ageInput.setAttribute('aria-invalid', String(invalid));
+                if (warning) {
+                    warning.hidden = !invalid;
+                    warning.classList.toggle('hidden', !invalid);
+                    warning.textContent = invalid
+                        ? `Not included. Enter a whole-number age from ${swpOnly ? retireAge : age} to ${swpEnabled && typeVal === 'injection' ? retireAge + swpDurationYears - 1 : age + duration - 1}.`
+                        : '';
+                }
+                if (active && validAge && Number.isFinite(amountVal) && amountVal > 0 && (inAccumulation || inSwp)) {
                     transactions.push({ age: ageVal, type: typeVal, amount: amountVal, fundName, allocation });
                 }
-            }
+            });
 
-            const hasAdditionalTransactions = transactions.length > 0;
+            const hasAdditionalTransactions = transactions.some(t => t.age < age + duration);
+            const swpTransactions = transactions.filter(t => swpEnabled && t.type === 'injection' && t.age >= retireAge);
             const cashFlowHeader = document.getElementById('accumulation_cash_flow_header');
             if (cashFlowHeader) {
                 cashFlowHeader.classList.toggle('hidden', !hasAdditionalTransactions);
@@ -1131,7 +1192,7 @@
             const summaryPhaseGrid = document.getElementById('summary_phase_grid');
             const summaryDistributionPhase = document.getElementById('summary_distribution_phase');
             const phaseTimelineBar = document.getElementById('phase_timeline_bar');
-            let swpSummary = { totalPaidOut: 0, finalLegacyCorpus: 0 };
+            let swpSummary = { totalPaidOut: 0, finalLegacyCorpus: 0, totalAdded: 0 };
 
             if (summaryDistributionPhase) {
                 summaryDistributionPhase.classList.toggle('hidden', !swpEnabled);
@@ -1149,7 +1210,7 @@
             if (swpEnabled) {
                 swpInputContainer.classList.remove('hidden');
                 if(swpProposalSection) swpProposalSection.classList.remove('hidden');
-                swpSummary = calculateSWP(currentCorpus);
+                swpSummary = calculateSWP(currentCorpus, swpTransactions, actualInvestment);
             } else {
                 swpInputContainer.classList.add('hidden');
                 if(swpProposalSection) swpProposalSection.classList.add('hidden');
@@ -1163,7 +1224,7 @@
             const startAge = age;
             const sipInvestmentEndAge = startAge + sipDurationYears;
             const mfCorpusAge = swpEnabled ? retireAge : startAge + duration;
-            const swpDurationVal = parseInt(document.getElementById('cSwpDur').value) || 25;
+            const swpDurationVal = swpDurationYears;
             const finalAge = retireAge + swpDurationVal;
 
             document.getElementById('sum_age_start').innerText = startAge;
@@ -1181,7 +1242,9 @@
             document.getElementById('grand_age_start').innerText = startAge;
             document.getElementById('grand_age_end').innerText = grandEndAge;
             document.getElementById('grand_total_wealth').innerHTML = formatIndianCurrencyWithShort(totalWealthCreated);
-            document.getElementById('grand_total_investment').innerHTML = formatIndianCurrencyWithShort(actualInvestment);
+            document.getElementById('grand_total_investment').innerHTML = formatIndianCurrencyWithShort(actualInvestment + swpSummary.totalAdded);
+            document.getElementById('sum_swp_investment_block').classList.toggle('hidden', !swpEnabled || swpSummary.totalAdded <= 0);
+            document.getElementById('sum_swp_investment').innerHTML = formatIndianCurrencyWithShort(swpSummary.totalAdded);
 
             const withdrawalNote = document.getElementById('dyn_accumulation_withdrawal_note');
             const withdrawalBlock = document.getElementById('sum_accumulation_withdrawal_block');
@@ -1236,27 +1299,43 @@
         }
     }
 
-    function calculateSWP(corpusAtRetirement) {
+    function calculateSWP(corpusAtRetirement, transactions = [], investedBeforeRetirement = corpusAtRetirement) {
         try {
             const retireAge = parseInt(document.getElementById('cRetireAge').value) || 60;
-            const swpDur = parseInt(document.getElementById('cSwpDur').value) || 25;
-            const initRate = parseFloat(document.getElementById('cSwpRate').value) / 100 || 0.08;
-            const stepUp = parseFloat(document.getElementById('cSwpStep').value) / 100 || 0.05;
-            const interval = parseInt(document.getElementById('cSwpInterval').value) || 5;
+            const swpDur = Math.max(1, parseInt(document.getElementById('cSwpDur').value) || 25);
+            const inputRate = parseFloat(document.getElementById('cSwpRate').value);
+            const inputStep = parseFloat(document.getElementById('cSwpStep').value);
+            const initRate = Number.isFinite(inputRate) ? Math.max(0, inputRate) / 100 : 0.08;
+            const stepUp = Number.isFinite(inputStep) ? Math.max(0, inputStep) / 100 : 0.05;
+            const interval = Math.max(1, parseInt(document.getElementById('cSwpInterval').value) || 5);
             const returnRate = 0.12;
             const finalAge = retireAge + swpDur;
 
             let annualWithdrawal = corpusAtRetirement * initRate;
             let runningCorpus = corpusAtRetirement;
             let totalPaidOut = 0;
+            const additions = transactions.filter(t => t.type === 'injection' && t.age >= retireAge && t.age < finalAge && Number.isFinite(t.amount) && t.amount > 0);
+            const totalAdded = additions.reduce((total, t) => total + t.amount, 0);
+            const hasAdditions = totalAdded > 0;
+            document.getElementById('swpWithdrawalTable').classList.toggle('with-lumpsums', hasAdditions);
+            document.getElementById('swp_lumpsum_header').classList.toggle('hidden', !hasAdditions);
+            const additionNote = document.getElementById('swpLumpsumNote');
+            additionNote.classList.toggle('hidden', !hasAdditions);
+            additionNote.textContent = hasAdditions
+                ? `Additional investment during SWP: \u20b9${formatIndianCurrency(totalAdded)}. Each lumpsum is added at the start of its selected year, before withdrawals and growth. Scheduled income remains based on the retirement corpus and selected step-up.`
+                : '';
 
             let swpTableHtml = '';
             let swpLabels = [];
             let swpCorpusData = [];
             let swpPayoutData = [];
+            let swpAdditionData = [];
 
             for (let y = 1; y <= swpDur; y++) {
                 const currentSwpAge = retireAge + y - 1;
+                const yearAdditions = additions.filter(t => t.age === currentSwpAge);
+                const yearAdded = yearAdditions.reduce((total, t) => total + t.amount, 0);
+                runningCorpus += yearAdded;
 
                 if (stepUp > 0 && interval > 0) {
                     if (y > 1 && (y - 1) % interval === 0) {
@@ -1264,20 +1343,24 @@
                     }
                 }
 
-                totalPaidOut += annualWithdrawal;
-                runningCorpus = (runningCorpus - annualWithdrawal) * (1 + returnRate);
+                // Only money available in the portfolio can be paid out, including new additions.
+                const actualWithdrawal = Math.min(Math.max(0, runningCorpus), annualWithdrawal);
+                totalPaidOut += actualWithdrawal;
+                runningCorpus = (runningCorpus - actualWithdrawal) * (1 + returnRate);
 
                 if (runningCorpus < 0) runningCorpus = 0;
 
                 swpLabels.push(`Age ${currentSwpAge}`);
                 swpCorpusData.push(Math.round(runningCorpus));
-                swpPayoutData.push(Math.round(annualWithdrawal));
+                swpPayoutData.push(Math.round(actualWithdrawal));
+                swpAdditionData.push(Math.round(yearAdded));
 
                 swpTableHtml += `
                     <tr class="border-b border-emerald-50 text-sm hover:bg-emerald-50/50">
                         <td class="px-6 py-3 font-bold text-slate-900">${currentSwpAge} yrs</td>
-                        <td class="px-6 py-3 text-emerald-700 font-bold">₹${formatIndianCurrency(annualWithdrawal / 12)}</td>
-                        <td class="px-6 py-3 font-bold text-slate-500">₹${formatIndianCurrency(annualWithdrawal)}</td>
+                        ${hasAdditions ? `<td class="px-3 py-3 text-amber-700 font-bold">${yearAdditions.length ? yearAdditions.map(t => `<div class="mb-1">+ &#8377;${formatIndianCurrency(t.amount)}${t.fundName ? `<span class="block text-[10px] font-medium text-slate-500 break-words">${escapeHtml(t.fundName)}</span>` : ''}</div>`).join('') : '<span class="text-slate-400">-</span>'}</td>` : ''}
+                        <td class="px-6 py-3 text-emerald-700 font-bold">₹${formatIndianCurrency(actualWithdrawal / 12)}</td>
+                        <td class="px-6 py-3 font-bold text-slate-500">₹${formatIndianCurrency(actualWithdrawal)}</td>
                         <td class="px-6 py-3 text-right font-black text-slate-700">₹${formatIndianCurrency(runningCorpus)}</td>
                     </tr>`;
             }
@@ -1310,21 +1393,23 @@
             document.getElementById('sum_total_payout').innerHTML = formatIndianCurrencyWithShort(totalPaidOut);
             document.getElementById('sum_final_legacy').innerHTML = formatIndianCurrencyWithShort(Math.max(0, runningCorpus));
 
-            const investedValue = parseFloat(document.getElementById('pTotalInv').innerText.replace(/[₹,]/g, '')) || 1;
-            const multiplier = (totalPaidOut / investedValue).toFixed(1);
+            const investedValue = investedBeforeRetirement + totalAdded;
+            const multiplier = investedValue > 0 ? (totalPaidOut / investedValue).toFixed(1) : '0.0';
             document.getElementById('sum_multiplier').innerText = multiplier + "x";
 
-            renderSwpChart(swpLabels, swpCorpusData, swpPayoutData);
+            renderSwpChart(swpLabels, swpCorpusData, swpPayoutData, swpAdditionData);
             return {
                 totalPaidOut,
-                finalLegacyCorpus: Math.max(0, runningCorpus)
+                finalLegacyCorpus: Math.max(0, runningCorpus),
+                totalAdded
             };
 
         } catch (e) {
             console.error("Error in calculateSWP:", e);
             return {
                 totalPaidOut: 0,
-                finalLegacyCorpus: 0
+                finalLegacyCorpus: 0,
+                totalAdded: 0
             };
         }
     }
@@ -1497,7 +1582,7 @@
         });
     }
 
-    function renderSwpChart(labels, corpus, payouts) {
+    function renderSwpChart(labels, corpus, payouts, additions = []) {
         const swpCanvas = document.getElementById('swpCashflowChart');
         if (!swpCanvas) return;
 
@@ -1531,7 +1616,15 @@
                         type: 'bar',
                         backgroundColor: '#3b82f6',
                         hoverBackgroundColor: '#2563eb'
-                    }
+                    },
+                    ...(additions.some(amount => amount > 0) ? [{
+                        label: 'Lumpsum Added',
+                        data: additions,
+                        type: 'bar',
+                        backgroundColor: '#d97706',
+                        hoverBackgroundColor: '#b45309',
+                        borderRadius: 4
+                    }] : [])
                 ]
             },
             options: {
@@ -1555,7 +1648,7 @@
                                 if (context.datasetIndex === 0) {
                                     return `Corpus: ₹ ${context.raw.toLocaleString('en-IN')}`;
                                 }
-                                return `Withdrawal: ₹ ${context.raw.toLocaleString('en-IN')}`;
+                                return `${context.dataset.label}: ₹ ${context.raw.toLocaleString('en-IN')}`;
                             }
                         }
                     }
@@ -1569,11 +1662,13 @@
                             callback: function(value) {
                                 if (value >= 10000000) return '₹' + (value / 10000000).toFixed(1) + ' Cr';
                                 if (value >= 100000) return '₹' + (value / 100000).toFixed(1) + ' L';
-                                return '₹' + (value / 100000).toFixed(0) + ' L';
+                                if (value >= 1000) return '₹' + (value / 1000).toFixed(0) + ' K';
+                                return '₹' + value.toLocaleString('en-IN');
                             }
                         }
                     },
                     y1: {
+                        display: false,
                         position: 'right',
                         grid: { drawOnChartArea: false },
                         ticks: {
