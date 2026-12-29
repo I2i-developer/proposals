@@ -168,7 +168,8 @@
         } else {
             const start = Number(document.getElementById('cAge').value) || 1;
             const swpEnabled = document.getElementById('swpEnabled').checked;
-            const years = swpEnabled
+            const nextMonth = swpEnabled && document.getElementById('swpStartMode')?.value === 'next-month';
+            const years = nextMonth ? 0 : swpEnabled
                 ? Math.max(1, Number(document.getElementById('cRetireAge').value) - start)
                 : Number(document.getElementById('cDur').value) || 1;
             const finalAge = start + years + (swpEnabled ? Math.max(1, parseInt(document.getElementById('cSwpDur').value) || 25) : 0);
